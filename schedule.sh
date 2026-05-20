@@ -8,12 +8,34 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG="${BIVAKTEN_CONFIG:-$SCRIPT_DIR/config.env}"
+
+require_safe_perms() {
+  local f="$1" m
+  [[ -e "$f" ]] || return 0
+  m=$(ls -ld "$f" | awk '{print $1}')
+  if [[ "${m:5:1}" == "w" || "${m:8:1}" == "w" ]]; then
+    echo "Säkerhetsfel: $f är grupp/världen-skrivbar - chmod go-w $f" >&2
+    exit 5
+  fi
+}
+require_safe_perms "$CONFIG"
+
 # shellcheck disable=SC1090
 source "$CONFIG"
 
+OFF_DAYS="${OFF_DAYS:-}"
+if [[ -z "$OFF_DAYS" ]]; then
+  echo "OFF_DAYS är inte satt i $CONFIG - inget att schemalägga" >&2
+  exit 2
+fi
+if [[ ! "$OFF_DAYS" =~ ^[1-7](,[1-7])*$ ]]; then
+  echo "OFF_DAYS måste vara siffror 1-7 separerade med komma (t.ex. '2,3') - fick: $OFF_DAYS" >&2
+  exit 2
+fi
+
 TODAY="$(date +%u)"
 
-IFS=',' read -ra DAYS <<<"${OFF_DAYS:-${UPPSALA_DAYS:-}}"
+IFS=',' read -ra DAYS <<<"$OFF_DAYS"
 OFF=0
 for d in "${DAYS[@]}"; do
   [[ "$d" == "$TODAY" ]] && OFF=1

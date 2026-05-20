@@ -20,10 +20,50 @@ page uses.
 
 ## Requirements
 
-- `bash`, `curl`, `python3` (only used for HTML parsing — stdlib, no pip
-  dependencies), `cron`
+- `bash`, `curl`, `python3` — Python is used for HTML/JS parsing, URL-encoding
+  the login form body, and rewriting `config.env`. Stdlib only, no pip
+  dependencies.
+- A scheduler — `cron` on Linux/macOS, Task Scheduler on Windows
 - A working Svärmtelefonen account with your postcodes already configured via
   the website
+
+## Platforms
+
+### Linux
+
+Works out of the box on any distro that ships `bash`, `curl`, and `python3`
+(i.e. all of them). `cron` is usually pre-installed; if not:
+`sudo apt install cron` / `sudo dnf install cronie`.
+
+### macOS
+
+Works on macOS with `python3` installed (system Python was removed in macOS
+13+ — `brew install python` or use the python3 shipped with Xcode CLI tools).
+System `bash` is 3.2 (Apple hasn't updated it for licence reasons) but
+everything in this repo runs fine on it. Date formatting uses the portable
+`%z` form, so no GNU `coreutils` dependency. The cron daemon is deprecated by
+Apple but still works; if you prefer, you can wrap `schedule.sh` in a
+`launchd` plist instead — see `man launchd.plist`.
+
+### Windows
+
+Two reasonable options:
+
+1. **WSL2 (recommended).** Install Ubuntu from the Microsoft Store, then
+   inside WSL follow the Linux instructions verbatim. Cron inside WSL2 runs
+   only while the WSL instance is running, so either keep a terminal open or
+   add `wsl ~/bivakten/schedule.sh` as a daily Windows **Task Scheduler** job
+   that triggers WSL.
+2. **Git Bash + Task Scheduler.** Install [Git for
+   Windows](https://gitforwindows.org/) (gives you `bash`, `curl`, `python3`),
+   clone the repo, do the setup steps in a Git Bash terminal. Then in Task
+   Scheduler create a daily task that runs:
+   ```
+   Program:   C:\Program Files\Git\bin\bash.exe
+   Arguments: -lc "/c/Users/<you>/bivakten/schedule.sh"
+   ```
+   Set "Run whether user is logged in or not" if you want it to fire while
+   logged off.
 
 ## Setup
 
@@ -31,10 +71,10 @@ page uses.
 git clone https://github.com/YOUR_USER/bivakten.git
 cd bivakten
 
-# 1. Credentials (your MemberCare login)
-cp .credentials.example .credentials
+# 1. Credentials (your MemberCare login). `install -m 600` creates the file
+#    with mode 0600 atomically - the file is never world-readable.
+install -m 600 .credentials.example .credentials
 $EDITOR .credentials              # USERNAME + PASSWORD
-chmod 600 .credentials
 
 # 2. Config (mostly which weekdays to be off)
 cp config.env.example config.env
@@ -53,6 +93,10 @@ $EDITOR config.env                # OFF_DAYS, e.g. "2,3" for Tue+Wed
 
 Runs at 06:00 every day, calls `set-status.sh off` on `OFF_DAYS` and
 `set-status.sh on` otherwise.
+
+Tip: add `MAILTO=you@example.com` at the top of your crontab. Cron will then
+email you whenever a run exits non-zero (expired MemberCare session, network
+failure, etc.) so silent failures don't go unnoticed.
 
 ## Files
 
@@ -81,10 +125,14 @@ Runs at 06:00 every day, calls `set-status.sh off` on `OFF_DAYS` and
 
 ## Caveats
 
-- Storing your MemberCare password in a file is the obvious trade-off. Limit
-  access with `chmod 600` and run on a machine you trust. If you'd rather not,
-  do the equivalent manually (curl the login flow once, paste PHPSESSID into
-  `config.env`) — the rest of the pipeline doesn't need credentials.
+- Storing your MemberCare password in a file is the obvious trade-off. The
+  file is mode `0600` and gitignored; run on a machine you trust. If you'd
+  rather not, do the login manually (curl the OAuth flow once, paste PHPSESSID
+  into `config.env`) — the rest of the pipeline doesn't need credentials.
+- `config.env` is sourced as bash, and `.credentials` is parsed line by line.
+  Both files end up executed/read with your user's privileges, so don't
+  collaborate on a shared `config.env` in a way that lets someone else write
+  to it.
 - This is an unofficial integration. It can break the day Svärmtelefonen or
   MemberCare changes its login flow or HTML.
 - Use at your own risk; see `LICENSE`.
