@@ -69,7 +69,7 @@ trap 'rm -f "$JAR" "$LOGIN_HTML" "$BODY_FILE"' EXIT
 
 # 1. Följ redirect-kedjan svarmtelefonen -> MemberCare login-form.
 FINAL=$(
-  curl -sS --fail-with-body --connect-timeout 10 --max-time 30 \
+  curl -sS --fail --connect-timeout 10 --max-time 30 \
     -c "$JAR" -b "$JAR" -L -A "$UA" \
     -o "$LOGIN_HTML" \
     -w '%{url_effective}' \
