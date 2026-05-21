@@ -19,10 +19,50 @@ Självservice-sidan använder.
 
 ## Krav
 
-- `bash`, `curl`, `python3` (används bara för HTML-parsning — stdlib, inga
-  pip-beroenden), `cron`
+- `bash`, `curl`, `python3` — Python används för HTML/JS-parsning,
+  URL-encoding av login-formuläret och in-place-uppdatering av `config.env`.
+  Bara stdlib, inga pip-beroenden.
+- En schemaläggare — `cron` på Linux/macOS, Task Scheduler på Windows
 - Ett fungerande Svärmtelefonen-konto med dina postnummer redan satta via
   Självservice på webben
+
+## Plattformar
+
+### Linux
+
+Funkar direkt på alla distros som har `bash`, `curl` och `python3` — dvs alla.
+`cron` är oftast förinstallerat; annars: `sudo apt install cron` /
+`sudo dnf install cronie`.
+
+### macOS
+
+Funkar på macOS med `python3` installerat (system-Python togs bort i macOS
+13+ — `brew install python` eller använd den python3 som följer med Xcode
+CLI-tools). System-`bash` är version 3.2 (Apple uppdaterar inte av
+licensskäl) men allt i det här repot kör fint på det. Tidsformatet använder
+portabla `%z` så inget GNU `coreutils`-beroende behövs. Cron-daemonen är
+"deprecated" av Apple men funkar fortfarande; vill du i stället hellre wrappa
+`schedule.sh` i en `launchd`-plist, se `man launchd.plist`.
+
+### Windows
+
+Två rimliga alternativ:
+
+1. **WSL2 (rekommenderat).** Installera Ubuntu via Microsoft Store, följ sedan
+   Linux-instruktionerna ordagrant inne i WSL. Cron i WSL2 körs bara så länge
+   WSL-instansen är igång, så antingen håll en terminal öppen eller lägg in
+   `wsl ~/bivakten/schedule.sh` som ett dagligt **Task Scheduler**-jobb som
+   startar WSL.
+2. **Git Bash + Task Scheduler.** Installera [Git for
+   Windows](https://gitforwindows.org/) (du får `bash`, `curl`, `python3`),
+   klona repot, kör setup-stegen i en Git Bash-terminal. Sen i Task Scheduler:
+   skapa ett dagligt jobb som kör:
+   ```
+   Program:   C:\Program Files\Git\bin\bash.exe
+   Arguments: -lc "/c/Users/<du>/bivakten/schedule.sh"
+   ```
+   Sätt "Run whether user is logged in or not" om du vill att det ska köra
+   även när du loggat ut.
 
 ## Kom igång
 
@@ -30,10 +70,10 @@ Självservice-sidan använder.
 git clone https://github.com/DITT_USER/bivakten.git
 cd bivakten
 
-# 1. Inloggningsuppgifter (din MemberCare-login)
-cp .credentials.example .credentials
+# 1. Inloggningsuppgifter (din MemberCare-login). `install -m 600` skapar
+#    filen atomärt med 0600 - den är aldrig världsläsbar.
+install -m 600 .credentials.example .credentials
 $EDITOR .credentials              # USERNAME + PASSWORD
-chmod 600 .credentials
 
 # 2. Konfig (främst vilka veckodagar du ska vara av)
 cp config.env.example config.env
@@ -52,6 +92,10 @@ $EDITOR config.env                # OFF_DAYS, t.ex. "2,3" för tisdag+onsdag
 
 Körs varje dag kl 06:00, kallar `set-status.sh off` på `OFF_DAYS` och
 `set-status.sh on` övriga dagar.
+
+Tips: lägg `MAILTO=du@exempel.se` överst i din crontab. Då mailar cron dig
+varje gång en körning ger non-zero exit (utlöpt MemberCare-session, nätfel
+etc.) så tysta fel inte missas.
 
 ## Filer
 
@@ -81,10 +125,13 @@ Körs varje dag kl 06:00, kallar `set-status.sh off` på `OFF_DAYS` och
 
 ## Varningar
 
-- Att spara MemberCare-lösenordet i en fil är trade-offen. Begränsa med
-  `chmod 600` och kör bara på en maskin du litar på. Vill du inte alls så kan
-  du köra login-flödet manuellt en gång (curl direkt) och klistra in PHPSESSID
-  i `config.env` — resten av pipelinen behöver inga credentials efter det.
+- Att spara MemberCare-lösenordet i en fil är trade-offen. Filen är `0600` och
+  gitignored; kör bara på en maskin du litar på. Vill du inte alls så kan du
+  köra login-flödet manuellt en gång (curl direkt) och klistra in PHPSESSID i
+  `config.env` — resten av pipelinen behöver inga credentials efter det.
+- `config.env` sourceras som bash, och `.credentials` parsas rad för rad. Båda
+  läses/exekveras med din användares rättigheter — samäg inte filerna med
+  någon som kan skriva till dem.
 - Det här är en inofficiell integration. Den kommer gå sönder den dag
   Svärmtelefonen eller MemberCare ändrar sitt login-flöde eller HTML.
 - Använd på egen risk; se `LICENSE`.
