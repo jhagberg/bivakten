@@ -68,7 +68,7 @@ Two reasonable options:
 ## Setup
 
 ```bash
-git clone https://github.com/YOUR_USER/bivakten.git
+git clone https://github.com/jhagberg/bivakten.git
 cd bivakten
 
 # 1. Credentials (your MemberCare login). `install -m 600` creates the file
